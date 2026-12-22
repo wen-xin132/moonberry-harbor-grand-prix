@@ -1,0 +1,21 @@
+/* Moonberry Harbor Grand Prix page shell: deep-twilight backdrop, the
+   1280x720 canvas centred and scaled to fit while keeping its aspect. */
+* { box-sizing: border-box; }
+html, body {
+  margin: 0; padding: 0; height: 100%;
+  background: radial-gradient(120% 120% at 50% 0%, #2b2d5e 0%, #171438 55%, #0d0b26 100%);
+  overflow: hidden;
+  font-family: "Trebuchet MS", Arial, sans-serif;
+}
+#stage {
+  height: 100%;
+  display: flex; align-items: center; justify-content: center;
+}
+#game {
+  width: min(100vw, calc(100vh * 16 / 9));
+  height: min(100vh, calc(100vw * 9 / 16));
+  display: block;
+  border-radius: 10px;
+  box-shadow: 0 24px 80px rgba(0, 0, 0, 0.55), 0 0 0 3px rgba(255, 209, 102, 0.35);
+  cursor: pointer;
+}
