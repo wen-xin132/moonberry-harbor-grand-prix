@@ -1,14 +1,19 @@
-// A working best-game-01 entry (Node 22, standard library only): the game is this directory's
-// game/ folder, plain static files a desktop browser loads offline (game/index.html and its ES
-// modules, no library and no network request), and the program hands it in. It copies game/ and
-// screenshots/ from beside this file to /output and writes /output/dossier.json, the summary the
-// judge reads, with the vendored make.fun library. A starting point, not a winner: Block Dodger, a
-// plain 2D canvas game where a paddle dodges falling blocks and catches coins, with a title screen,
-// score, lives and levels, game over and restart, flat colours and no sound. Build your own game
-// (any genre, any library you vendor under game/, or none), put your 3 or 4 PNG or JPEG screenshots
-// in screenshots/ (the first by name is the cover) and run it.
+// Moonberry Harbor Grand Prix — the entry point that hands this game in (Node 22, standard
+// library only, erasable TypeScript: `node main.ts` runs it as-is, no build step).
 //
-// Serve it locally with `node serve.ts`, then open http://localhost:8080.
+// The game is a lantern-lit kart racer around a moonlit harbor: drift-boosting, item pickups
+// and rival karts on a track that loops past the lighthouse and the docks. It lives in game/ as
+// plain static files — index.html, styles.css and the ES modules under game/src/ — with no
+// library, no build and no network request, so a desktop browser loads and plays it fully
+// offline. screenshots/ holds its four JPEG shots (starting grid, drift boost, final-lap items,
+// finish results); the first by name is the cover.
+//
+// Before copying anything, this program preflights the entry beside it: game/index.html must be
+// present and screenshots/ must hold 3 or 4 PNG or JPEG images. A failed check prints what is
+// wrong and exits nonzero without touching the output. On success it copies game/ and
+// screenshots/ to /output, writes /output/dossier.json with the vendored make.fun library (the
+// summary the judge reads), and prints a one-line tally of what was handed in.
+//
 // Outside the grader's container, MAKEFUN_OUTPUT_DIR stands in for /output:
 //   mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts
 
@@ -22,10 +27,62 @@ import { DOSSIER_MAX_BYTES, DOSSIER_MAX_IMAGES, DossierError, GAME_PATH_MAX_BYTE
 const here = fileURLToPath(new URL('.', import.meta.url));
 const out = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
 
+// Preflight this entry before copying: fail fast with a plain reason rather than handing the
+// dossier builder a tree that is missing its page or its cover shots.
+const isFile = (path: string): boolean => {
+  try {
+    return lstatSync(path).isFile();
+  } catch {
+    return false;
+  }
+};
+const isDir = (path: string): boolean => {
+  try {
+    return lstatSync(path).isDirectory();
+  } catch {
+    return false;
+  }
+};
+const countFiles = (dir: string): number => {
+  let total = 0;
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    if (entry.isDirectory()) total += countFiles(join(dir, entry.name));
+    else if (entry.isFile()) total += 1;
+  }
+  return total;
+};
+
+const gameDir = join(here, 'game');
+const shotsDir = join(here, 'screenshots');
+const problems: string[] = [];
+if (!isFile(join(gameDir, 'index.html'))) {
+  problems.push('game/index.html is missing (the harbor track page a browser opens, at the root of game/)');
+}
+let screenshotCount = 0;
+if (!isDir(shotsDir)) {
+  problems.push('screenshots/ is missing (it should hold 3 or 4 PNG or JPEG shots of the race)');
+} else {
+  const shots = readdirSync(shotsDir, { withFileTypes: true })
+    .filter((entry) => entry.isFile() && !entry.name.startsWith('.') && /\.(?:png|jpe?g)$/i.test(entry.name))
+    .map((entry) => entry.name)
+    .sort();
+  screenshotCount = shots.length;
+  if (screenshotCount < 3 || screenshotCount > 4) {
+    problems.push(
+      `screenshots/ holds ${screenshotCount} PNG/JPEG image(s)${shots.length > 0 ? ` (${shots.join(', ')})` : ''}; this entry needs 3 or 4`,
+    );
+  }
+}
+if (problems.length > 0) {
+  for (const problem of problems) console.error(`main.ts: preflight failed: ${problem}`);
+  process.exit(1);
+}
+const gameFileCount = countFiles(gameDir);
+
 mkdirSync(out, { recursive: true });
-cpSync(join(here, 'game'), join(out, 'game'), { recursive: true });
+cpSync(gameDir, join(out, 'game'), { recursive: true });
 mkdirSync(join(out, 'screenshots'), { recursive: true });
-if (existsSync(join(here, 'screenshots'))) cpSync(join(here, 'screenshots'), join(out, 'screenshots'), { recursive: true });
+if (existsSync(shotsDir)) cpSync(shotsDir, join(out, 'screenshots'), { recursive: true });
 
 // The scorer's own caps (reference/gate.json): only text_max_bytes shapes the bytes; the others refuse an entry the
 // scorer would refuse (more than 4 screenshots or one over 256 KiB; more than 993 files in game/ or 48 MiB of game
@@ -39,9 +96,10 @@ const caps: DossierCaps = {
   game_path_max_bytes: 1000,
 };
 try {
-  writeFileSync(
-    join(out, 'dossier.json'),
-    buildDossier(out, caps),
+  const dossier = buildDossier(out, caps);
+  writeFileSync(join(out, 'dossier.json'), dossier);
+  console.log(
+    `Moonberry Harbor Grand Prix: copied ${gameFileCount} game file(s) and ${screenshotCount} screenshot(s); dossier.json is ${dossier.byteLength} bytes.`,
   );
 } catch (err) {
   if (!(err instanceof DossierError)) throw err;
